@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nathan | Invitation VIP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500;600;700&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    :root{
+      --cyan:#00f0ff;--cyan-g:rgba(0,240,255,.25);--cyan-d:rgba(0,240,255,.07);
+      --violet:#b44aff;--violet-g:rgba(180,74,255,.2);--violet-d:rgba(180,74,255,.06);
+      --pink:#ff2d8a;
+      --black:#020206;--border:rgba(255,255,255,.08);
+      --text:#f0f0f5;--text-mid:#9595a8;--text-dim:#5e5e74;--red:#ff2255;
+    }
+    html{scroll-behavior:smooth}
+    body{font-family:'Space Grotesk',sans-serif;background:var(--black);color:var(--text);min-height:100vh;overflow-x:hidden;font-weight:400}
+    body.game-active{cursor:none}
+    ::selection{background:var(--cyan);color:var(--black)}
+
+    /* Custom crosshair */
+    #crosshair{
+      position:fixed;pointer-events:none;z-index:9999;
+      width:28px;height:28px;
+      transform:translate(-50%,-50%);
+      opacity:0;transition:opacity .5s;
+    }
+    #crosshair.active{opacity:1}
+    #crosshair svg{width:100%;height:100%}
+
+    /* Restore normal cursor on interactive elements */
+    body.game-active a,body.game-active button,body.game-active input,body.game-active select,body.game-active textarea,body.game-active [role="button"]{cursor:none}
+    body.game-active input,body.game-active select,body.game-active textarea{cursor:none!important}
+    body.game-active button,body.game-active a,body.game-active .neon-btn,body.game-active .rsvp-btn{cursor:none!important}
+
+    #starfield{position:fixed;inset:0;z-index:-5;opacity:0;transition:opacity 2s ease}
+    #starfield.active{opacity:1}
+
+    #gamecanvas{position:fixed;inset:0;z-index:-4;opacity:0;transition:opacity 2s ease}
+    #gamecanvas.active{opacity:1}
+
+    .nebula{
+      position:fixed;inset:0;z-index:-3;pointer-events:none;opacity:0;transition:opacity 2.5s ease;
+      background:
+        radial-gradient(ellipse 50% 40% at 25% 15%,rgba(180,74,255,.06) 0%,transparent 70%),
+        radial-gradient(ellipse 40% 50% at 80% 25%,rgba(0,240,255,.04) 0%,transparent 60%),
+        radial-gradient(ellipse 60% 30% at 60% 80%,rgba(255,45,138,.03) 0%,transparent 60%);
+      animation:nebula-drift 30s ease-in-out infinite alternate;
+    }
+    .nebula.active{opacity:1}
+    @keyframes nebula-drift{0%{filter:hue-rotate(0deg) brightness(1)}100%{filter:hue-rotate(8deg) brightness(1.05)}}
+
+    .satellites{position:fixed;inset:0;z-index:-2;pointer-events:none;overflow:hidden;opacity:0;transition:opacity 3s ease}
+    .satellites.active{opacity:1}
+    .satellite{position:absolute;width:2px;height:2px;background:#fff;border-radius:50%;opacity:0;animation:sat-move linear infinite}
+    .satellite::after{content:'';position:absolute;top:0;left:0;width:1px;height:1px;background:rgba(255,255,255,.4);border-radius:50%;animation:sat-blink 3s ease-in-out infinite}
+    @keyframes sat-move{0%{transform:translateX(-20px);opacity:0}5%{opacity:.5}95%{opacity:.3}100%{transform:translateX(calc(100vw + 40px));opacity:0}}
+    @keyframes sat-blink{0%,100%{opacity:.3}50%{opacity:.8}}
+
+    .shooting-stars{position:fixed;inset:0;z-index:-2;pointer-events:none;overflow:hidden;opacity:0;transition:opacity 2s ease}
+    .shooting-stars.active{opacity:1}
+    .shooting-star{position:absolute;height:1px;opacity:0;animation:shoot linear infinite}
+    @keyframes shoot{0%{transform:translateX(-120px) translateY(0);opacity:0}5%{opacity:.6}25%{opacity:0}100%{transform:translateX(calc(100vw + 200px)) translateY(200px);opacity:0}}
+
+    .scanline{position:fixed;inset:0;z-index:-1;pointer-events:none;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(255,255,255,.005) 2px,rgba(255,255,255,.005) 4px)}
+
+    .pw-bg{position:fixed;inset:0;z-index:0;background:var(--black);transition:opacity 1.5s ease}
+    .pw-bg.hidden{opacity:0;pointer-events:none}
+
+    .depth-slow{transition:transform .1s linear}
+    .depth-mid{transition:transform .1s linear}
+    .depth-fast{transition:transform .1s linear}
+
+    .screen{min-height:100vh;position:relative;z-index:1}
+    .screen-inner{min-height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column;position:sticky;top:0}
+    .screen-reveal{opacity:0;filter:blur(24px);transform:scale(.93) translateY(50px);transition:all 1.6s cubic-bezier(.22,.61,.36,1)}
+    .screen-reveal.visible{opacity:1;filter:blur(0);transform:scale(1) translateY(0)}
+
+    /* ===== PASSWORD ===== */
+    #password-screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:100;transition:opacity 1.2s,filter 1.2s}
+    #password-screen.hidden{opacity:0;filter:blur(30px);pointer-events:none}
+
+    /* Wrong password shake & flash */
+    #password-screen.wrong-pw{animation:screen-shake .6s ease}
+    @keyframes screen-shake{
+      0%,100%{transform:translate(0)}
+      10%{transform:translate(-12px,6px)}
+      20%{transform:translate(10px,-8px)}
+      30%{transform:translate(-8px,4px)}
+      40%{transform:translate(6px,-10px)}
+      50%{transform:translate(-6px,8px)}
+      60%{transform:translate(10px,-4px)}
+      70%{transform:translate(-4px,6px)}
+      80%{transform:translate(8px,-6px)}
+      90%{transform:translate(-10px,4px)}
+    }
+
+    /* Red flash overlay */
+    #pw-flash{
+      position:fixed;inset:0;z-index:99;pointer-events:none;
+      background:radial-gradient(circle at var(--fx,50%) var(--fy,50%),rgba(255,20,60,.3),transparent 70%);
+      opacity:0;transition:opacity .1s;
+    }
+    #pw-flash.flash{opacity:1;transition:opacity .05s}
+
+    /* Crack overlay canvas */
+    #crack-canvas{position:fixed;inset:0;z-index:98;pointer-events:none}
+
+    .pw-card{text-align:center;max-width:400px;width:88%}
+
+    .pw-badge{
+      display:inline-block;font-family:'Chakra Petch',sans-serif;
+      font-size:.6rem;font-weight:600;letter-spacing:7px;text-transform:uppercase;
+      color:var(--cyan);border:1px solid var(--cyan);padding:.55rem 2rem;
+      margin-bottom:2.5rem;
+      box-shadow:0 0 20px var(--cyan-g),inset 0 0 20px var(--cyan-d);
+      animation:badge-pulse 3s ease-in-out infinite;
+    }
+    @keyframes badge-pulse{
+      0%,100%{box-shadow:0 0 20px var(--cyan-g),inset 0 0 20px var(--cyan-d)}
+      50%{box-shadow:0 0 50px var(--cyan-g),inset 0 0 30px var(--cyan-d),0 0 100px rgba(0,240,255,.06)}
+    }
+
+    .pw-card h1{font-family:'Chakra Petch',sans-serif;font-size:2rem;font-weight:700;letter-spacing:3px;text-transform:uppercase;margin-bottom:.6rem}
+    .pw-card .desc{color:var(--text-mid);font-size:.85rem;line-height:1.8;margin-bottom:2.5rem}
+    .pw-input{width:100%;padding:1rem 1.2rem;background:rgba(255,255,255,.02);border:1px solid var(--border);color:var(--text);font-size:.9rem;text-align:center;letter-spacing:5px;font-family:'Chakra Petch',sans-serif;font-weight:500;outline:none;transition:border-color .4s,box-shadow .4s}
+    .pw-input:focus{border-color:var(--cyan);box-shadow:0 0 30px var(--cyan-d),inset 0 0 15px var(--cyan-d)}
+    .pw-input::placeholder{color:#2a2a3a;letter-spacing:3px}
+    .pw-input.error{border-color:var(--red)}
+
+    .pw-error{color:var(--red);font-size:.75rem;margin-top:.8rem;opacity:0;transition:opacity .4s}
+    .pw-error.visible{opacity:1}
+
+    .neon-btn{width:100%;padding:1rem;margin-top:1.5rem;background:transparent;color:var(--cyan);border:1px solid var(--cyan);cursor:pointer;font-family:'Chakra Petch',sans-serif;font-size:.6rem;font-weight:600;letter-spacing:5px;text-transform:uppercase;position:relative;overflow:hidden;transition:all .5s;box-shadow:0 0 15px var(--cyan-d)}
+    .neon-btn::before{content:'';position:absolute;inset:0;background:var(--cyan);transform:scaleX(0);transform-origin:left;transition:transform .5s cubic-bezier(.4,0,.2,1);z-index:-1}
+    .neon-btn:hover{color:var(--black);box-shadow:0 0 50px var(--cyan-g)}
+    .neon-btn:hover::before{transform:scaleX(1)}
+
+    /* ===== HERO ===== */
+    .hero-content{text-align:center;padding:2rem}
+    .hero-vip-wrap{margin-bottom:1.5rem}
+    .hero-vip-lines{display:flex;align-items:center;justify-content:center;gap:1rem;margin-bottom:.6rem}
+    .hero-vip-line{height:1px;width:0;background:linear-gradient(90deg,transparent,rgba(0,240,255,.5),transparent);box-shadow:0 0 8px var(--cyan-d);transition:width 1.8s cubic-bezier(.22,.61,.36,1)}
+    .hero-vip-text{
+      font-family:'Chakra Petch',sans-serif;
+      font-size:clamp(1rem,3vw,1.5rem);font-weight:600;
+      letter-spacing:clamp(4px,1.5vw,10px);text-transform:uppercase;
+      color:var(--cyan);
+      text-shadow:0 0 15px rgba(0,240,255,.15),0 0 40px rgba(0,240,255,.06);
+      opacity:0;transform:scale(.7) translateY(10px);
+      transition:opacity 1.2s .4s cubic-bezier(.22,.61,.36,1),transform 1.2s .4s cubic-bezier(.22,.61,.36,1);
+    }
+    .hero-vip-sub{font-family:'Chakra Petch',sans-serif;font-size:.5rem;font-weight:500;letter-spacing:4px;text-transform:uppercase;color:var(--text-dim);opacity:0;transition:opacity 1s 1s}
+    .vip-active .hero-vip-line{width:clamp(40px,10vw,80px)}
+    .vip-active .hero-vip-text{opacity:1;transform:scale(1) translateY(0)}
+    .vip-active .hero-vip-sub{opacity:1}
+
+    .hero-name{
+      font-family:'Chakra Petch',sans-serif;
+      font-size:clamp(5rem,18vw,14rem);font-weight:700;line-height:.8;
+      text-transform:uppercase;letter-spacing:10px;
+      color:#fff;
+      text-shadow:0 0 20px rgba(0,240,255,.1),0 0 60px rgba(0,240,255,.04),0 0 100px rgba(180,74,255,.03);
+    }
+
+    .hero-age-wrap{display:flex;align-items:center;justify-content:center;gap:2rem;margin:2.5rem 0 3rem}
+    .hero-line{width:80px;height:1px;background:linear-gradient(90deg,transparent,var(--violet),transparent);box-shadow:0 0 8px var(--violet-d)}
+    .hero-age-num{font-family:'Chakra Petch',sans-serif;font-size:5rem;font-weight:700;line-height:1;color:var(--violet);text-shadow:0 0 25px var(--violet-d)}
+    .hero-age-label{font-size:.5rem;text-transform:uppercase;letter-spacing:6px;color:var(--text-mid);font-weight:500;margin-top:.2rem}
+    .hero-sub{font-size:.9rem;color:var(--text-mid);line-height:2;max-width:360px;margin:0 auto}
+
+    .scroll-hint{position:absolute;bottom:2.5rem;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:.5rem}
+    .scroll-hint span{font-family:'Chakra Petch',sans-serif;font-size:.45rem;text-transform:uppercase;letter-spacing:5px;color:var(--text-dim)}
+    .scroll-bar{width:1px;height:45px;position:relative;overflow:hidden;background:var(--border)}
+    .scroll-bar::after{content:'';position:absolute;top:-100%;left:0;width:1px;height:100%;background:var(--cyan);box-shadow:0 0 8px var(--cyan-g);animation:scroll-anim 2s ease-in-out infinite}
+    @keyframes scroll-anim{0%{top:-100%}50%{top:100%}100%{top:100%}}
+
+    /* ===== DETAILS — SCATTERED DEPTH ===== */
+    .details-content{padding:2rem;width:100%;max-width:1000px}
+    .details-overline{text-align:center;font-family:'Chakra Petch',sans-serif;font-size:.5rem;font-weight:600;text-transform:uppercase;letter-spacing:9px;color:var(--cyan);margin-bottom:3rem}
+
+    .detail-scatter{position:relative;min-height:500px;max-width:800px;margin:0 auto}
+
+    .detail-card{
+      position:absolute;text-align:center;
+      background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.05);
+      border-radius:2px;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+      transition:border-color .5s,box-shadow .5s;
+      opacity:0;transform:translateY(30px) scale(.95);
+    }
+    .detail-card.revealed{opacity:1;transform:translateY(0) scale(1);transition:opacity .8s cubic-bezier(.22,.61,.36,1),transform .8s cubic-bezier(.22,.61,.36,1),border-color .5s,box-shadow .5s}
+    .detail-card:hover{border-color:rgba(0,240,255,.12);box-shadow:0 0 40px var(--cyan-d),inset 0 0 30px rgba(0,240,255,.015)}
+
+    .detail-card::before,.detail-card::after{content:'';position:absolute;width:14px;height:14px;border-color:var(--cyan);border-style:solid;opacity:.25;transition:opacity .5s}
+    .detail-card::before{top:-1px;left:-1px;border-width:1px 0 0 1px}
+    .detail-card::after{bottom:-1px;right:-1px;border-width:0 1px 1px 0}
+    .detail-card:hover::before,.detail-card:hover::after{opacity:.6}
+
+    .card-crack{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+
+    /* Card 1 — Date: large, top-left */
+    .card-date{left:2%;top:0;width:52%;padding:2.8rem 2rem}
+    .card-date .value{font-size:clamp(1.4rem,3.5vw,2rem)}
+
+    /* Card 2 — Horaire: small, top-right, pushed "further" */
+    .card-time{right:4%;top:20px;width:38%;padding:1.8rem 1.5rem;opacity:0;border-color:rgba(255,255,255,.03)}
+    .card-time .value{font-size:clamp(1rem,2.5vw,1.3rem)}
+    .card-time .label,.card-time .sub{opacity:.8}
+
+    /* Card 3 — Lieu: medium, bottom-left, slightly further */
+    .card-lieu{left:8%;top:55%;width:42%;padding:2.2rem 1.8rem}
+    .card-lieu .value{font-size:clamp(1.1rem,3vw,1.5rem)}
+
+    /* Card 4 — Dress code: small, bottom-right, furthest */
+    .card-dress{right:2%;top:62%;width:34%;padding:1.5rem 1.2rem;border-color:rgba(255,255,255,.03)}
+    .card-dress .value{font-size:clamp(.9rem,2vw,1.15rem)}
+    .card-dress .label,.card-dress .sub{opacity:.7}
+
+    .detail-card .label{font-family:'Chakra Petch',sans-serif;font-size:.5rem;font-weight:600;text-transform:uppercase;letter-spacing:5px;color:var(--violet);margin-bottom:.7rem}
+    .detail-card .value{font-family:'Chakra Petch',sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:1px;line-height:1.4}
+    .detail-card .sub{font-size:.8rem;color:var(--text-mid);margin-top:.5rem;line-height:1.6}
+
+    @media(max-width:600px){
+      .detail-scatter{min-height:auto;display:flex;flex-direction:column;gap:1.5rem}
+      .detail-card{position:relative!important;width:100%!important;left:auto!important;right:auto!important;top:auto!important;padding:2rem 1.5rem!important}
+      .detail-card .value{font-size:1.2rem!important}
+    }
+
+    /* ===== RSVP ===== */
+    .rsvp-content{padding:2rem;max-width:440px;width:100%}
+    .rsvp-header{text-align:center;margin-bottom:3rem}
+    .rsvp-header .overline{font-family:'Chakra Petch',sans-serif;font-size:.5rem;font-weight:600;text-transform:uppercase;letter-spacing:8px;color:var(--cyan);margin-bottom:.8rem}
+    .rsvp-header h2{font-family:'Chakra Petch',sans-serif;font-size:1.5rem;font-weight:700;text-transform:uppercase;letter-spacing:2px}
+    .field{margin-bottom:2rem;position:relative}
+    .field label{display:block;font-family:'Chakra Petch',sans-serif;font-size:.5rem;text-transform:uppercase;letter-spacing:3px;color:var(--text-mid);margin-bottom:.5rem;font-weight:600;transition:color .4s}
+    .field:focus-within label{color:var(--cyan)}
+    .field input,.field select,.field textarea{width:100%;padding:1rem 0;background:transparent;border:none;border-bottom:1px solid var(--border);color:var(--text);font-size:1rem;font-family:'Space Grotesk',sans-serif;font-weight:400;outline:none;transition:border-color .4s}
+    .field input:focus,.field select:focus,.field textarea:focus{border-color:var(--cyan)}
+    .field input::placeholder,.field textarea::placeholder{color:#2a2a3a}
+    .field select{cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 5 5-5' stroke='%2300f0ff' stroke-width='1' fill='none'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 0 center}
+    .field select option{background:#0a0a14;color:var(--text)}
+    .field textarea{resize:vertical;min-height:70px}
+    .field-line{position:absolute;bottom:0;left:0;right:0;height:1px;overflow:hidden}
+    .field-line::after{content:'';position:absolute;bottom:0;left:50%;width:0;height:1px;background:linear-gradient(90deg,var(--cyan),var(--violet));box-shadow:0 0 10px var(--cyan-g);transition:all .5s cubic-bezier(.4,0,.2,1);transform:translateX(-50%)}
+    .field:focus-within .field-line::after{width:100%}
+    .rsvp-btn{width:100%;padding:1.1rem;margin-top:1rem;background:transparent;color:var(--cyan);border:1px solid var(--cyan);font-family:'Chakra Petch',sans-serif;font-size:.6rem;font-weight:600;letter-spacing:5px;text-transform:uppercase;position:relative;overflow:hidden;transition:all .5s;box-shadow:0 0 15px var(--cyan-d)}
+    .rsvp-btn::before{content:'';position:absolute;inset:0;background:var(--cyan);transform:scaleX(0);transform-origin:left;transition:transform .5s cubic-bezier(.4,0,.2,1);z-index:-1}
+    .rsvp-btn:hover{color:var(--black);box-shadow:0 0 50px var(--cyan-g)}
+    .rsvp-btn:hover::before{transform:scaleX(1)}
+
+    .success{display:none;text-align:center;padding:2rem 0}
+    .success.visible{display:block;animation:fadeUp .8s forwards}
+    @keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+    .success-ring{width:60px;height:60px;border-radius:50%;border:1px solid var(--cyan);margin:0 auto 1.5rem;display:flex;align-items:center;justify-content:center;box-shadow:0 0 30px var(--cyan-d);animation:ring-in .6s .2s both}
+    @keyframes ring-in{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
+    .success-ring svg{width:20px;stroke:var(--cyan);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:30;stroke-dashoffset:30;animation:check-draw .5s .6s forwards}
+    @keyframes check-draw{to{stroke-dashoffset:0}}
+    .success h3{font-family:'Chakra Petch',sans-serif;font-size:1.4rem;font-weight:700;text-transform:uppercase;letter-spacing:2px;margin-bottom:.6rem}
+    .success p{color:var(--text-mid);font-size:.9rem;line-height:1.8}
+
+    .footer{text-align:center;padding:3rem 2rem;border-top:1px solid var(--border)}
+    .footer p{font-family:'Chakra Petch',sans-serif;font-size:.45rem;text-transform:uppercase;letter-spacing:5px;color:#2a2a3a}
+
+    @media(max-width:550px){.hero-age-wrap{gap:1.2rem}.hero-line{width:35px}.hero-age-num{font-size:3.8rem}}
+  </style>
+</head>
+<body>
+
+  <!-- Custom crosshair -->
+  <div id="crosshair">
+    <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="14" cy="14" r="8" stroke="rgba(0,240,255,.5)" stroke-width=".7"/>
+      <circle cx="14" cy="14" r="1.5" fill="rgba(0,240,255,.6)"/>
+      <line x1="14" y1="2" x2="14" y2="7" stroke="rgba(0,240,255,.4)" stroke-width=".5"/>
+      <line x1="14" y1="21" x2="14" y2="26" stroke="rgba(0,240,255,.4)" stroke-width=".5"/>
+      <line x1="2" y1="14" x2="7" y2="14" stroke="rgba(0,240,255,.4)" stroke-width=".5"/>
+      <line x1="21" y1="14" x2="26" y2="14" stroke="rgba(0,240,255,.4)" stroke-width=".5"/>
+    </svg>
+  </div>
+
+  <div class="pw-bg" id="pw-bg"></div>
+  <canvas id="starfield"></canvas>
+  <canvas id="gamecanvas"></canvas>
+  <div class="nebula" id="nebula"></div>
+  <div class="satellites" id="satellites"></div>
+  <div class="shooting-stars" id="shooting-stars"></div>
+  <div class="scanline"></div>
+  <div id="pw-flash"></div>
+  <canvas id="crack-canvas"></canvas>
+
+  <!-- PASSWORD -->
+  <div id="password-screen">
+    <div class="pw-card">
+      <div class="pw-badge">Invitation VIP</div>
+      <h1>Acc&egrave;s restreint</h1>
+      <p class="desc">Cette invitation est strictement personnelle.<br>Entrez le code figurant sur votre carton.</p>
+      <input class="pw-input" type="password" id="pw" placeholder="Code d'acc&egrave;s" autocomplete="off">
+      <div class="pw-error" id="pw-error">Code incorrect. V&eacute;rifiez votre invitation.</div>
+      <button class="neon-btn" id="pw-btn">Acc&eacute;der</button>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div id="main">
+    <section class="screen">
+      <div class="screen-inner">
+        <div class="screen-reveal hero-content" data-screen="1">
+          <div class="hero-vip-wrap" id="vip-wrap">
+            <div class="hero-vip-lines"><div class="hero-vip-line"></div><div class="hero-vip-text">Invitation VIP</div><div class="hero-vip-line right"></div></div>
+            <div class="hero-vip-sub">Vous avez &eacute;t&eacute; s&eacute;lectionn&eacute;</div>
+          </div>
+          <div class="hero-name depth-mid">Nathan</div>
+          <div class="hero-age-wrap depth-slow">
+            <div class="hero-line"></div>
+            <div><div class="hero-age-num">10</div><div class="hero-age-label">ans</div></div>
+            <div class="hero-line"></div>
+          </div>
+          <p class="hero-sub depth-fast">Vous &ecirc;tes officiellement invit&eacute; &agrave; cette<br>c&eacute;l&eacute;bration exclusive et priv&eacute;e.</p>
+        </div>
+        <div class="scroll-hint"><span>Explorer</span><div class="scroll-bar"></div></div>
+      </div>
+    </section>
+
+    <section class="screen">
+      <div class="screen-inner">
+        <div class="screen-reveal details-content" data-screen="2">
+          <div class="details-overline">La mission</div>
+          <div class="detail-scatter">
+            <div class="detail-card card-date depth-slow shootable"><canvas class="card-crack"></canvas><div class="label">Date</div><div class="value">Samedi<br>25 avril 2026</div></div>
+            <div class="detail-card card-time depth-fast shootable"><canvas class="card-crack"></canvas><div class="label">Horaire</div><div class="value">12 h &mdash; 19 h</div><div class="sub">Sept heures de c&eacute;l&eacute;bration</div></div>
+            <div class="detail-card card-lieu depth-mid shootable"><canvas class="card-crack"></canvas><div class="label">Lieu</div><div class="value">R&eacute;sidence priv&eacute;e</div><div class="sub">Hudson</div></div>
+            <div class="detail-card card-dress depth-fast shootable"><canvas class="card-crack"></canvas><div class="label">Dress code</div><div class="value">Tenue libre</div><div class="sub">Venez comme vous &ecirc;tes</div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen">
+      <div class="screen-inner">
+        <div class="screen-reveal rsvp-content" data-screen="3">
+          <div class="rsvp-header"><div class="overline">R.S.V.P.</div><h2>Confirmez votre pr&eacute;sence</h2></div>
+          <form id="rsvp-form">
+            <div class="field"><label>Votre pr&eacute;nom</label><input type="text" id="guest-name" required placeholder="Pr&eacute;nom"><div class="field-line"></div></div>
+            <div class="field"><label>Pr&eacute;sence</label><select id="attendance" required><option value="" disabled selected>S&eacute;lectionnez</option><option value="oui">Je serai pr&eacute;sent</option><option value="non">Je ne pourrai pas</option><option value="maybe">Reste &agrave; confirmer</option></select><div class="field-line"></div></div>
+            <div class="field"><label>Allergies alimentaires</label><input type="text" id="allergies" placeholder="Le cas &eacute;ch&eacute;ant"><div class="field-line"></div></div>
+            <div class="field"><label>Un mot pour Nathan</label><textarea id="message" placeholder="Facultatif"></textarea><div class="field-line"></div></div>
+            <button type="submit" class="rsvp-btn">Confirmer</button>
+          </form>
+          <div class="success" id="success">
+            <div class="success-ring"><svg viewBox="0 0 24 24"><polyline points="4 12 10 18 20 6"/></svg></div>
+            <h3>Confirm&eacute;</h3>
+            <p>Votre r&eacute;ponse a &eacute;t&eacute; enregistr&eacute;e.<br>Au plaisir de vous voir le 25 avril.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <div class="footer"><p>C&eacute;l&eacute;bration priv&eacute;e &middot; 2026 &middot; Hudson</p></div>
+  </div>
+
+  <script>
+    /* ===== CROSSHAIR ===== */
+    const crosshair=document.getElementById('crosshair');
+    let curX=0,curY=0;
+    document.addEventListener('mousemove',e=>{
+      curX=e.clientX;curY=e.clientY;
+      crosshair.style.left=curX+'px';crosshair.style.top=curY+'px';
+    });
+
+    /* ===== CRACK / EXPLOSION ON WRONG PW ===== */
+    const crackC=document.getElementById('crack-canvas'),crackCtx=crackC.getContext('2d');
+    crackC.width=window.innerWidth;crackC.height=window.innerHeight;
+    window.addEventListener('resize',()=>{crackC.width=window.innerWidth;crackC.height=window.innerHeight});
+
+    let cracks=[],crackParticles=[];
+    function drawCrack(x,y){
+      const numBranches=4+Math.floor(Math.random()*4);
+      for(let b=0;b<numBranches;b++){
+        let cx=x,cy=y,angle=Math.random()*Math.PI*2;
+        const segs=5+Math.floor(Math.random()*8);
+        const pts=[{x:cx,y:cy}];
+        for(let s=0;s<segs;s++){
+          angle+=((Math.random()-.5)*1.2);
+          const len=8+Math.random()*25;
+          cx+=Math.cos(angle)*len;cy+=Math.sin(angle)*len;
+          pts.push({x:cx,y:cy});
+        }
+        cracks.push({pts,alpha:1,width:1+Math.random()});
+      }
+      // Spark particles at impact
+      for(let i=0;i<15;i++){
+        crackParticles.push({
+          x,y,
+          vx:(Math.random()-.5)*4,vy:(Math.random()-.5)*4,
+          life:1,size:1+Math.random()*2,
+          color:Math.random()>.5?'255,60,60':'255,120,40'
+        });
+      }
+    }
+
+    function animCracks(){
+      crackCtx.clearRect(0,0,crackC.width,crackC.height);
+      // Cracks
+      cracks.forEach(c=>{
+        if(c.alpha<=0)return;
+        crackCtx.beginPath();
+        crackCtx.moveTo(c.pts[0].x,c.pts[0].y);
+        for(let i=1;i<c.pts.length;i++)crackCtx.lineTo(c.pts[i].x,c.pts[i].y);
+        crackCtx.strokeStyle=`rgba(255,80,60,${c.alpha*.6})`;
+        crackCtx.lineWidth=c.width;crackCtx.stroke();
+        // Glow
+        crackCtx.strokeStyle=`rgba(255,40,20,${c.alpha*.2})`;
+        crackCtx.lineWidth=c.width+3;crackCtx.stroke();
+        c.alpha-=.008;
+      });
+      cracks=cracks.filter(c=>c.alpha>0);
+
+      // Particles
+      crackParticles.forEach(p=>{
+        p.x+=p.vx;p.y+=p.vy;p.vx*=.96;p.vy*=.96;p.life-=.02;
+        if(p.life<=0)return;
+        crackCtx.beginPath();crackCtx.arc(p.x,p.y,p.size*p.life,0,6.28);
+        crackCtx.fillStyle=`rgba(${p.color},${p.life*.6})`;crackCtx.fill();
+      });
+      crackParticles=crackParticles.filter(p=>p.life>0);
+
+      if(cracks.length||crackParticles.length)requestAnimationFrame(animCracks);
+    }
+
+    /* ===== STAR FIELD ===== */
+    ;(function(){
+      const c=document.getElementById('starfield'),ctx=c.getContext('2d');
+      let W,H,cx,cy;
+      function resize(){W=c.width=window.innerWidth;H=c.height=window.innerHeight;cx=W/2;cy=H/2}
+      resize();window.addEventListener('resize',resize);
+      const NUM=250,stars=[];
+      for(let i=0;i<NUM;i++)stars.push({x:(Math.random()-.5)*W*2,y:(Math.random()-.5)*H*2,z:Math.random()*2000});
+      let speed=0,mX=0,mY=0;
+      document.addEventListener('mousemove',e=>{mX=(e.clientX/W-.5)*.15;mY=(e.clientY/H-.5)*.15});
+      window.addEventListener('warp-boost',()=>{
+        speed=20;setTimeout(()=>{const ease=setInterval(()=>{speed+=(.4-speed)*.025;if(Math.abs(speed-.4)<.03){speed=.4;clearInterval(ease)}},16)},2200);
+      });
+      function frame(){
+        ctx.fillStyle='rgba(2,2,6,.3)';ctx.fillRect(0,0,W,H);
+        for(let i=0;i<NUM;i++){
+          const s=stars[i];s.z-=speed;
+          if(s.z<=0){s.x=(Math.random()-.5)*W*2;s.y=(Math.random()-.5)*H*2;s.z=2000}
+          const k=300/s.z,sx=cx+(s.x+mX*s.z)*k,sy=cy+(s.y+mY*s.z)*k;
+          if(sx<-10||sx>W+10||sy<-10||sy>H+10)continue;
+          const r=Math.max(0,(1-s.z/2000)*2),a=Math.max(0,1-s.z/2000);
+          if(speed>3){const pz=s.z+speed*6,pk=300/pz,px=cx+(s.x+mX*pz)*pk,py=cy+(s.y+mY*pz)*pk;ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(sx,sy);ctx.strokeStyle=`rgba(180,220,255,${a*.5})`;ctx.lineWidth=r*.5;ctx.stroke()}
+          ctx.beginPath();ctx.arc(sx,sy,r,0,6.28);ctx.fillStyle=`rgba(220,225,240,${a*.5})`;ctx.fill();
+        }
+        requestAnimationFrame(frame);
+      }
+      frame();
+    })();
+
+    /* ===== SPACE SHOOTER ===== */
+    ;(function(){
+      const gc=document.getElementById('gamecanvas'),gx=gc.getContext('2d');
+      let W,H;function resize(){W=gc.width=window.innerWidth;H=gc.height=window.innerHeight}
+      resize();window.addEventListener('resize',resize);
+
+      let active=false,mouseX=W/2,mouseY=H/2;
+      const ships=[],explosions=[],muzzles=[],bolts=[],sparks=[];
+
+      document.addEventListener('mousemove',e=>{mouseX=e.clientX;mouseY=e.clientY});
+
+      function drawShip(s){
+        gx.save();gx.translate(s.x,s.y);gx.rotate(s.angle);
+        gx.globalAlpha=.8;
+        // Hull glow
+        gx.shadowBlur=12;gx.shadowColor='rgba(180,74,255,.4)';
+        gx.strokeStyle='rgba(220,200,255,.9)';gx.lineWidth=1;
+        gx.beginPath();
+        gx.moveTo(0,-s.size);gx.lineTo(s.size*.6,s.size*.4);
+        gx.lineTo(0,s.size*.15);gx.lineTo(-s.size*.6,s.size*.4);
+        gx.closePath();gx.stroke();
+        // Fill
+        gx.fillStyle='rgba(180,74,255,.15)';gx.fill();
+        // Engine glow
+        gx.shadowBlur=8;gx.shadowColor='rgba(0,240,255,.5)';
+        gx.fillStyle='rgba(0,240,255,.4)';
+        gx.beginPath();gx.arc(0,s.size*.35,s.size*.18,0,6.28);gx.fill();
+        gx.shadowBlur=0;
+        gx.restore();
+      }
+
+      function spawnShip(){
+        if(ships.length>=5||!active)return;
+        const side=Math.floor(Math.random()*4);
+        let x,y,vx,vy;
+        if(side===0){x=-20;y=Math.random()*H;vx=.3+Math.random()*.5;vy=(Math.random()-.5)*.3}
+        else if(side===1){x=W+20;y=Math.random()*H;vx=-.3-Math.random()*.5;vy=(Math.random()-.5)*.3}
+        else if(side===2){x=Math.random()*W;y=-20;vy=.3+Math.random()*.5;vx=(Math.random()-.5)*.3}
+        else{x=Math.random()*W;y=H+20;vy=-.3-Math.random()*.5;vx=(Math.random()-.5)*.3}
+        ships.push({x,y,vx,vy,size:6+Math.random()*4,angle:Math.atan2(vy,vx)+Math.PI/2,hp:1});
+      }
+
+      // Click = shoot everywhere + check hits
+      document.addEventListener('click',()=>{
+        if(!active)return;
+
+        // Laser bolt from bottom-center toward cursor
+        const startX=W/2+((Math.random()-.5)*60);
+        const startY=H+10;
+        bolts.push({x:startX,y:startY,tx:mouseX,ty:mouseY,progress:0});
+
+        // Muzzle flash at cursor
+        muzzles.push({x:mouseX,y:mouseY,life:1});
+
+        // Impact sparks at cursor (even if no hit)
+        for(let p=0;p<4;p++){
+          const ang=Math.random()*Math.PI*2,spd=.3+Math.random()*.8;
+          sparks.push({
+            x:mouseX,y:mouseY,
+            vx:Math.cos(ang)*spd,vy:Math.sin(ang)*spd,
+            life:1,size:.5+Math.random()
+          });
+        }
+
+        // Check ship hits
+        let hitSomething=false;
+        for(let i=ships.length-1;i>=0;i--){
+          const s=ships[i],dx=s.x-mouseX,dy=s.y-mouseY,dist=Math.sqrt(dx*dx+dy*dy);
+          if(dist<s.size*3.5){
+            hitSomething=true;
+            // Explosion
+            for(let p=0;p<10;p++){
+              const ang=Math.random()*Math.PI*2,spd=.5+Math.random()*2;
+              explosions.push({
+                x:s.x,y:s.y,
+                vx:Math.cos(ang)*spd,vy:Math.sin(ang)*spd,
+                life:1,size:1+Math.random()*2,
+                color:['0,240,255','180,74,255','255,200,100'][Math.floor(Math.random()*3)]
+              });
+            }
+            ships.splice(i,1);
+          }
+        }
+      });
+
+      function frame(){
+        gx.clearRect(0,0,W,H);
+        if(!active){requestAnimationFrame(frame);return}
+
+        // Ships
+        for(let i=ships.length-1;i>=0;i--){
+          const s=ships[i];s.x+=s.vx;s.y+=s.vy;
+          s.angle=Math.atan2(s.vy,s.vx)+Math.PI/2;
+          if(s.x<-80||s.x>W+80||s.y<-80||s.y>H+80){ships.splice(i,1);continue}
+          drawShip(s);
+        }
+
+        // Muzzle flashes
+        for(let i=muzzles.length-1;i>=0;i--){
+          const m=muzzles[i];m.life-=.08;
+          if(m.life<=0){muzzles.splice(i,1);continue}
+          gx.beginPath();gx.arc(m.x,m.y,3*m.life,0,6.28);
+          gx.fillStyle=`rgba(0,240,255,${m.life*.5})`;gx.fill();
+          gx.beginPath();gx.arc(m.x,m.y,8*(1-m.life),0,6.28);
+          gx.strokeStyle=`rgba(0,240,255,${m.life*.2})`;gx.lineWidth=.5;gx.stroke();
+        }
+
+        // Laser bolts
+        for(let i=bolts.length-1;i>=0;i--){
+          const b=bolts[i];b.progress+=.08;
+          if(b.progress>=1){bolts.splice(i,1);continue}
+          const p=b.progress,pp=Math.max(0,p-.15);
+          // Trail head and tail positions
+          const hx=b.x+(b.tx-b.x)*p,hy=b.y+(b.ty-b.y)*p;
+          const tx=b.x+(b.tx-b.x)*pp,ty=b.y+(b.ty-b.y)*pp;
+          const alpha=p<.8?.25:.25*(1-(p-.8)/.2);
+          // Bolt line
+          gx.beginPath();gx.moveTo(tx,ty);gx.lineTo(hx,hy);
+          gx.strokeStyle=`rgba(0,240,255,${alpha})`;gx.lineWidth=1.5;gx.stroke();
+          // Glow
+          gx.strokeStyle=`rgba(0,240,255,${alpha*.3})`;gx.lineWidth=4;gx.stroke();
+        }
+
+        // Impact sparks
+        for(let i=sparks.length-1;i>=0;i--){
+          const s=sparks[i];
+          s.x+=s.vx;s.y+=s.vy;s.vx*=.95;s.vy*=.95;s.life-=.03;
+          if(s.life<=0){sparks.splice(i,1);continue}
+          gx.beginPath();gx.arc(s.x,s.y,s.size*s.life,0,6.28);
+          gx.fillStyle=`rgba(0,240,255,${s.life*.35})`;gx.fill();
+        }
+
+        // Explosions
+        for(let i=explosions.length-1;i>=0;i--){
+          const p=explosions[i];
+          p.x+=p.vx;p.y+=p.vy;p.vx*=.97;p.vy*=.97;p.life-=.018;
+          if(p.life<=0){explosions.splice(i,1);continue}
+          gx.beginPath();gx.arc(p.x,p.y,p.size*p.life,0,6.28);
+          gx.fillStyle=`rgba(${p.color},${p.life*.5})`;gx.fill();
+        }
+
+        requestAnimationFrame(frame);
+      }
+      frame();
+
+      window.addEventListener('game-start',()=>{
+        active=true;
+        crosshair.classList.add('active');
+        document.body.classList.add('game-active');
+        setInterval(spawnShip,3500);
+        setTimeout(spawnShip,2000);setTimeout(spawnShip,3200);
+      });
+    })();
+
+    /* ===== CARD CRACK SYSTEM ===== */
+    ;(function(){
+      const shootables=document.querySelectorAll('.shootable');
+      // Size canvases
+      function sizeCanvases(){
+        shootables.forEach(card=>{
+          const cv=card.querySelector('.card-crack');
+          cv.width=card.offsetWidth;cv.height=card.offsetHeight;
+        });
+      }
+      sizeCanvases();window.addEventListener('resize',sizeCanvases);
+
+      // Store cracks per card
+      const cardCracks=new Map();
+      shootables.forEach(c=>cardCracks.set(c,[]));
+
+      function drawCracksOnCard(card){
+        const cv=card.querySelector('.card-crack');
+        const cx=cv.getContext('2d');
+        const data=cardCracks.get(card);
+        cx.clearRect(0,0,cv.width,cv.height);
+        let alive=false;
+        data.forEach(crack=>{
+          if(crack.alpha<=0)return;
+          alive=true;
+          crack.branches.forEach(br=>{
+            cx.beginPath();cx.moveTo(br[0].x,br[0].y);
+            for(let i=1;i<br.length;i++)cx.lineTo(br[i].x,br[i].y);
+            // Glow
+            cx.strokeStyle=`rgba(0,240,255,${crack.alpha*.15})`;
+            cx.lineWidth=4;cx.stroke();
+            // Core
+            cx.strokeStyle=`rgba(200,230,255,${crack.alpha*.5})`;
+            cx.lineWidth=.8;cx.stroke();
+          });
+          crack.alpha-=.004;
+        });
+        // Clean up dead cracks
+        const live=data.filter(c=>c.alpha>0);
+        cardCracks.set(card,live);
+        if(alive)requestAnimationFrame(()=>drawCracksOnCard(card));
+      }
+
+      function addCrack(card,lx,ly){
+        const numBranches=3+Math.floor(Math.random()*3);
+        const branches=[];
+        for(let b=0;b<numBranches;b++){
+          let px=lx,py=ly,angle=Math.random()*Math.PI*2;
+          const segs=3+Math.floor(Math.random()*6);
+          const pts=[{x:px,y:py}];
+          for(let s=0;s<segs;s++){
+            angle+=(Math.random()-.5)*1.4;
+            const len=5+Math.random()*18;
+            px+=Math.cos(angle)*len;py+=Math.sin(angle)*len;
+            pts.push({x:px,y:py});
+          }
+          branches.push(pts);
+        }
+        const data=cardCracks.get(card);
+        data.push({branches,alpha:1});
+        // Flash border
+        card.style.borderColor='rgba(0,240,255,.3)';
+        card.style.boxShadow='0 0 30px rgba(0,240,255,.1),inset 0 0 20px rgba(0,240,255,.03)';
+        setTimeout(()=>{card.style.borderColor='';card.style.boxShadow=''},400);
+        drawCracksOnCard(card);
+      }
+
+      // Listen for clicks on cards
+      document.addEventListener('click',e=>{
+        shootables.forEach(card=>{
+          const rect=card.getBoundingClientRect();
+          if(e.clientX>=rect.left&&e.clientX<=rect.right&&e.clientY>=rect.top&&e.clientY<=rect.bottom){
+            const lx=e.clientX-rect.left;
+            const ly=e.clientY-rect.top;
+            addCrack(card,lx,ly);
+          }
+        });
+      });
+    })();
+
+    /* ===== SATELLITES ===== */
+    ;(function(){
+      const el=document.getElementById('satellites');
+      function spawnSat(){const s=document.createElement('div');s.classList.add('satellite');s.style.top=(5+Math.random()*70)+'%';s.style.left='-10px';s.style.animationDuration=(25+Math.random()*40)+'s';s.style.animationDelay=Math.random()*5+'s';el.appendChild(s);s.addEventListener('animationend',()=>s.remove())}
+      for(let i=0;i<3;i++)setTimeout(()=>spawnSat(),i*4000+2000);
+      setInterval(()=>{if(Math.random()>.5)spawnSat()},8000);
+    })();
+
+    /* ===== SHOOTING STARS ===== */
+    ;(function(){
+      const el=document.getElementById('shooting-stars');
+      function spawn(){const s=document.createElement('div');s.classList.add('shooting-star');s.style.top=Math.random()*50+'%';s.style.left='-150px';s.style.width=(60+Math.random()*80)+'px';s.style.animationDuration=(1.8+Math.random()*2)+'s';s.style.background='linear-gradient(90deg,rgba(255,255,255,.6),transparent)';s.style.boxShadow='0 0 4px rgba(255,255,255,.2)';el.appendChild(s);s.addEventListener('animationend',()=>s.remove())}
+      setInterval(()=>{if(Math.random()>.6)spawn()},5000);
+    })();
+
+    /* ===== PARALLAX ===== */
+    ;(function(){
+      const slow=document.querySelectorAll('.depth-slow'),mid=document.querySelectorAll('.depth-mid'),fast=document.querySelectorAll('.depth-fast');
+      document.addEventListener('mousemove',e=>{
+        const mx=(e.clientX/window.innerWidth-.5),my=(e.clientY/window.innerHeight-.5);
+        slow.forEach(el=>{el.style.transform=`translate(${mx*4}px,${my*4}px)`});
+        mid.forEach(el=>{el.style.transform=`translate(${mx*8}px,${my*8}px)`});
+        fast.forEach(el=>{el.style.transform=`translate(${mx*14}px,${my*14}px)`});
+      });
+    })();
+
+    /* ===== PASSWORD ===== */
+    const pw=document.getElementById('pw'),pwBtn=document.getElementById('pw-btn'),
+      pwErr=document.getElementById('pw-error'),pwScreen=document.getElementById('password-screen'),
+      main=document.getElementById('main'),pwBg=document.getElementById('pw-bg'),
+      pwFlash=document.getElementById('pw-flash');
+    let wrongCount=0;
+
+    function wrongPassword(){
+      wrongCount++;
+      pw.classList.add('error');pwErr.classList.add('visible');
+
+      // Screen shake
+      pwScreen.classList.remove('wrong-pw');
+      void pwScreen.offsetWidth;
+      pwScreen.classList.add('wrong-pw');
+
+      // Red flash from input position
+      const rect=pw.getBoundingClientRect();
+      pwFlash.style.setProperty('--fx',rect.left+rect.width/2+'px');
+      pwFlash.style.setProperty('--fy',rect.top+rect.height/2+'px');
+      pwFlash.classList.add('flash');
+      setTimeout(()=>pwFlash.classList.remove('flash'),200);
+
+      // Cracks emanating from input
+      const cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
+      drawCrack(cx+((Math.random()-.5)*60),cy+((Math.random()-.5)*30));
+      animCracks();
+
+      setTimeout(()=>pw.classList.remove('error'),600);
+    }
+
+    function tryEnter(){
+      if(pw.value.trim().toUpperCase()==='CRNTNN'){
+        pwBg.classList.add('hidden');
+        document.getElementById('starfield').classList.add('active');
+        document.getElementById('gamecanvas').classList.add('active');
+        document.getElementById('nebula').classList.add('active');
+        document.getElementById('satellites').classList.add('active');
+        document.getElementById('shooting-stars').classList.add('active');
+        window.dispatchEvent(new Event('warp-boost'));
+        window.dispatchEvent(new Event('game-start'));
+        pwScreen.classList.add('hidden');
+        setTimeout(()=>{
+          main.classList.add('visible');
+          document.querySelector('[data-screen="1"]').classList.add('visible');
+          setTimeout(()=>document.getElementById('vip-wrap').classList.add('vip-active'),800);
+        },900);
+      }else{wrongPassword()}
+    }
+    pwBtn.addEventListener('click',tryEnter);
+    pw.addEventListener('keydown',e=>{if(e.key==='Enter')tryEnter();pwErr.classList.remove('visible')});
+
+    /* ===== SCREEN REVEALS ===== */
+    const sObs=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting)e.target.classList.add('visible')})},{threshold:.12});
+    document.querySelectorAll('.screen-reveal').forEach(s=>sObs.observe(s));
+
+    const cards=document.querySelectorAll('.detail-card');
+    const cObs=new IntersectionObserver(es=>{
+      es.forEach(e=>{if(e.isIntersecting){const idx=[...cards].indexOf(e.target);setTimeout(()=>{e.target.classList.add('revealed')},idx*200)}});
+    },{threshold:.15});
+    cards.forEach(c=>cObs.observe(c));
+
+    /* ===== RSVP ===== */
+    document.getElementById('rsvp-form').addEventListener('submit',e=>{
+      e.preventDefault();
+      const form=document.getElementById('rsvp-form');
+      const d={name:document.getElementById('guest-name').value,attendance:document.getElementById('attendance').value,allergies:document.getElementById('allergies').value,message:document.getElementById('message').value};
+
+      // Send to Formspree
+      fetch('https://formspree.io/f/mykbkqde',{
+        method:'POST',
+        headers:{'Content-Type':'application/json','Accept':'application/json'},
+        body:JSON.stringify({
+          Prenom:d.name,
+          Presence:d.attendance,
+          Allergies:d.allergies,
+          Message:d.message
+        })
+      }).then(r=>{
+        if(r.ok){
+          form.style.display='none';document.getElementById('success').classList.add('visible');
+        }else{
+          // Fallback: still show success, save locally
+          form.style.display='none';document.getElementById('success').classList.add('visible');
+        }
+      }).catch(()=>{
+        // Offline fallback
+        form.style.display='none';document.getElementById('success').classList.add('visible');
+      });
+
+      // Also save locally as backup
+      const a=JSON.parse(localStorage.getItem('nathan-rsvp')||'[]');a.push(d);localStorage.setItem('nathan-rsvp',JSON.stringify(a));
+    });
+
+    /* ===== MAIN VIS ===== */
+    main.style.display='none';main.style.opacity='0';main.style.transition='opacity 1.4s ease';
+    new MutationObserver(()=>{if(main.classList.contains('visible')){main.style.display='block';requestAnimationFrame(()=>{main.style.opacity='1'})}}).observe(main,{attributes:true,attributeFilter:['class']});
+  </script>
+</body>
+</html>
